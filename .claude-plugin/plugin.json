@@ -1,0 +1,27 @@
+{
+  "name": "exam-revision-assistant",
+  "description": "AI-powered exam revision planning and study assistance tool for college students",
+  "author": {
+    "name": "krrb2006"
+  },
+  "version": "1.0.0",
+  "category": "productivity",
+  "tags": ["education", "study", "planning", "ai-assistant"],
+  "commands": [
+    {
+      "name": "create-study-plan",
+      "description": "Create a personalized study plan for exams",
+      "usage": "/create-study-plan subject exam_date target_score daily_hours"
+    },
+    {
+      "name": "ask-study-question",
+      "description": "Ask AI for help with study questions",
+      "usage": "/ask-study-question your_question"
+    },
+    {
+      "name": "generate-practice",
+      "description": "Generate practice questions for a subject",
+      "usage": "/generate-practice subject topic"
+    }
+  ]
+}

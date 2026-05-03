@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}Exam Revision Assistant - Home{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <!-- Hero Section -->
+        <div class="text-center mb-5">
+            <h1 class="display-4 fw-bold text-primary mb-3">
+                <i class="fas fa-graduation-cap"></i>
+                Exam Revision Assistant
+            </h1>
+            <p class="lead text-muted">
+                AI-powered study planning and assistance for college students
+            </p>
+            <div class="d-grid gap-2 d-md-block">
+                <a href="{{ url_for('create_plan') }}" class="btn btn-primary btn-lg me-md-2">
+                    <i class="fas fa-plus-circle"></i> Create Study Plan
+                </a>
+                <a href="{{ url_for('ask_question') }}" class="btn btn-outline-primary btn-lg">
+                    <i class="fas fa-question-circle"></i> Ask AI
+                </a>
+            </div>
+        </div>
+
+        <!-- Features Grid -->
+        <div class="row g-4 mb-5">
+            <div class="col-md-6">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body text-center">
+                        <div class="feature-icon mb-3">
+                            <i class="fas fa-calendar-alt fa-3x text-primary"></i>
+                        </div>
+                        <h3 class="h5">Smart Planning</h3>
+                        <p class="text-muted">
+                            Generate personalized study schedules based on your exam dates, target scores, and available time.
+                        </p>
+                        <a href="{{ url_for('create_plan') }}" class="btn btn-sm btn-outline-primary">
+                            Create Plan
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body text-center">
+                        <div class="feature-icon mb-3">
+                            <i class="fas fa-robot fa-3x text-success"></i>
+                        </div>
+                        <h3 class="h5">AI Assistant</h3>
+                        <p class="text-muted">
+                            Get instant help with study questions and concepts from our AI-powered assistant.
+                        </p>
+                        <a href="{{ url_for('ask_question') }}" class="btn btn-sm btn-outline-success">
+                            Ask Question
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body text-center">
+                        <div class="feature-icon mb-3">
+                            <i class="fas fa-tasks fa-3x text-warning"></i>
+                        </div>
+                        <h3 class="h5">Practice Questions</h3>
+                        <p class="text-muted">
+                            Generate custom practice questions and exercises tailored to your study needs.
+                        </p>
+                        <a href="{{ url_for('generate_practice') }}" class="btn btn-sm btn-outline-warning">
+                            Generate Practice
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body text-center">
+                        <div class="feature-icon mb-3">
+                            <i class="fas fa-chart-line fa-3x text-info"></i>
+                        </div>
+                        <h3 class="h5">Progress Tracking</h3>
+                        <p class="text-muted">
+                            Monitor your study progress and get insights to optimize your learning strategy.
+                        </p>
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-sm btn-outline-info">
+                            View Dashboard
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h3 class="h5 mb-4 text-center">Your Study Overview</h3>
+                <div class="row text-center">
+                    <div class="col-6 col-md-3">
+                        <div class="stat-item">
+                            <div class="stat-number text-primary" id="totalPlans">0</div>
+                            <div class="stat-label text-muted">Study Plans</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="stat-item">
+                            <div class="stat-number text-success" id="totalQuestions">0</div>
+                            <div class="stat-label text-muted">Questions Asked</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="stat-item">
+                            <div class="stat-number text-warning" id="totalPractice">0</div>
+                            <div class="stat-label text-muted">Practice Sets</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="stat-item">
+                            <div class="stat-number text-info" id="studyHours">0</div>
+                            <div class="stat-label text-muted">Study Hours</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Load dashboard stats
+    $.get('/api/plans', function(data) {
+        if (data.success) {
+            $('#totalPlans').text(data.count);
+
+            // Calculate total study hours
+            let totalHours = 0;
+            Object.values(data.plans).forEach(plan => {
+                if (plan.total_study_hours) {
+                    totalHours += plan.total_study_hours;
+                }
+            });
+            $('#studyHours').text(Math.round(totalHours));
+        }
+    });
+
+    // Animate stat numbers
+    function animateStats() {
+        $('.stat-number').each(function() {
+            $(this).prop('Counter', 0).animate({
+                Counter: $(this).text()
+            }, {
+                duration: 2000,
+                easing: 'swing',
+                step: function(now) {
+                    $(this).text(Math.ceil(now));
+                }
+            });
+        });
+    }
+
+    // Trigger animation when stats are visible
+    setTimeout(animateStats, 500);
+});
+</script>
+{% endblock %}

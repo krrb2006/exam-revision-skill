@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% block title %}Study Dashboard{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>
+                <i class="fas fa-tachometer-alt"></i> Study Dashboard
+            </h1>
+            <a href="{{ url_for('create_plan') }}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> New Plan
+            </a>
+        </div>
+
+        {% if plans and plans|length > 0 %}
+            <div class="row g-4">
+                {% for subject, plan in plans.items() %}
+                <div class="col-md-6 col-lg-4">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-header bg-primary text-white">
+                            <h3 class="h5 mb-0">
+                                <i class="fas fa-book"></i> {{ subject }}
+                            </h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <strong>Exam Date:</strong>
+                                <span class="text-muted">{{ plan.exam_date }}</span>
+                            </div>
+                            <div class="mb-3">
+                                <strong>Target Score:</strong>
+                                <span class="badge bg-success">{{ plan.target_score }}%</span>
+                            </div>
+                            <div class="mb-3">
+                                <strong>Days Remaining:</strong>
+                                <span class="badge bg-info">{{ plan.days_remaining }}</span>
+                            </div>
+                            <div class="mb-3">
+                                <strong>Daily Hours:</strong>
+                                <span class="text-muted">{{ plan.daily_hours }}</span>
+                            </div>
+
+                            <!-- Progress Bar -->
+                            {% set progress = ((plan.total_study_hours - (plan.days_remaining * plan.daily_hours)) / plan.total_study_hours * 100) if plan.total_study_hours > 0 else 0 %}
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <small>Study Progress</small>
+                                    <small>{{ "%.1f"|format(progress) }}%</small>
+                                </div>
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar" role="progressbar"
+                                         style="width: {{ progress }}%"></div>
+                                </div>
+                            </div>
+
+                            <!-- Study Phases -->
+                            <div class="mb-3">
+                                <small class="text-muted">Current Phase:</small>
+                                {% if plan.phases and plan.phases|length > 0 %}
+                                    {% set current_phase = plan.phases[0] %}
+                                    <div class="badge bg-secondary">{{ current_phase.phase }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="card-footer bg-transparent border-0">
+                            <div class="btn-group w-100" role="group">
+                                <button class="btn btn-sm btn-outline-primary" onclick="viewPlanDetails('{{ subject }}')">
+                                    <i class="fas fa-eye"></i> Details
+                                </button>
+                                <button class="btn btn-sm btn-outline-success" onclick="askQuestion('{{ subject }}')">
+                                    <i class="fas fa-question"></i> Ask AI
+                                </button>
+                                <button class="btn btn-sm btn-outline-warning" onclick="generatePractice('{{ subject }}')">
+                                    <i class="fas fa-tasks"></i> Practice
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-graduation-cap fa-4x text-muted mb-3"></i>
+                <h3 class="text-muted">No Study Plans Yet</h3>
+                <p class="text-muted mb-4">
+                    Create your first study plan to get started with AI-powered exam preparation.
+                </p>
+                <a href="{{ url_for('create_plan') }}" class="btn btn-primary btn-lg">
+                    <i class="fas fa-plus-circle"></i> Create Your First Plan
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Plan Details Modal -->
+<div class="modal fade" id="planDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Study Plan Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="planDetailsContent">
+                <!-- Plan details will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Functions for dashboard interactions
+    window.viewPlanDetails = function(subject) {
+        $.get(`/api/plan/${encodeURIComponent(subject)}`, function(data) {
+            if (data.success) {
+                const plan = data.plan;
+                const modal = new bootstrap.Modal(document.getElementById('planDetailsModal'));
+
+                let content = `
+                    <h4>${plan.subject}</h4>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <strong>Exam Date:</strong> ${plan.exam_date}<br>
+                            <strong>Target Score:</strong> ${plan.target_score}%<br>
+                            <strong>Daily Hours:</strong> ${plan.daily_hours}
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Days Remaining:</strong> ${plan.days_remaining}<br>
+                            <strong>Total Hours:</strong> ${plan.total_study_hours.toFixed(1)}
+                        </div>
+                    </div>
+
+                    <h5>Study Phases</h5>
+                    ${plan.phases.map(phase => `
+                        <div class="card mb-2">
+                            <div class="card-body">
+                                <h6>${phase.phase}</h6>
+                                <p class="mb-1">${phase.description}</p>
+                                <small class="text-muted">
+                                    ${phase.duration_days} days • ${phase.hours.toFixed(1)} hours
+                                </small>
+                                <div class="mt-2">
+                                    ${phase.focus.map(item => `
+                                        <span class="badge bg-primary me-1">${item}</span>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                `;
+
+                $('#planDetailsContent').html(content);
+                modal.show();
+            }
+        });
+    };
+
+    window.askQuestion = function(subject) {
+        window.location.href = `/ask-question?subject=${encodeURIComponent(subject)}`;
+    };
+
+    window.generatePractice = function(subject) {
+        window.location.href = `/generate-practice?subject=${encodeURIComponent(subject)}`;
+    };
+});
+</script>
+{% endblock %}

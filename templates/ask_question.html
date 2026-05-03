@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}Ask AI Question{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h2 class="h4 mb-0">
+                    <i class="fas fa-question-circle"></i> Ask AI Assistant
+                </h2>
+            </div>
+            <div class="card-body">
+                <form id="questionForm">
+                    <div class="mb-3">
+                        <label for="subject" class="form-label">Subject (Optional)</label>
+                        <input type="text" class="form-control" id="subject"
+                               placeholder="e.g., Mathematics, Physics, Chemistry">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="question" class="form-label">Your Question *</label>
+                        <textarea class="form-control" id="question" rows="4" required
+                                  placeholder="Ask anything about your studies..."
+                                  auto-resize></textarea>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-paper-plane"></i> Ask AI
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- AI Response -->
+        <div id="aiResponse" class="mt-4" style="display: none;">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h3 class="h5 mb-0">
+                        <i class="fas fa-robot"></i> AI Response
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div class="chat-container">
+                        <div class="chat-message chat-user" id="userQuestion">
+                            <!-- User question will be inserted here -->
+                        </div>
+                        <div class="chat-message chat-ai" id="aiAnswer">
+                            <!-- AI answer will be inserted here -->
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <h6>Related Topics:</h6>
+                        <div id="relatedTopics">
+                            <!-- Related topics will be inserted here -->
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <h6>Suggested Resources:</h6>
+                        <ul id="suggestedResources" class="list-unstyled">
+                            <!-- Resources will be inserted here -->
+                        </ul>
+                    </div>
+
+                    <div class="mt-3 text-center">
+                        <button class="btn btn-outline-primary btn-sm" onclick="copyResponse()">
+                            <i class="fas fa-copy"></i> Copy Response
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="askAnother()">
+                            <i class="fas fa-plus"></i> Ask Another
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Alert -->
+        <div id="errorAlert" class="alert alert-danger mt-3" style="display: none;">
+            <i class="fas fa-exclamation-triangle"></i>
+            <span id="errorMessage"></span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    $('#questionForm').on('submit', function(e) {
+        e.preventDefault();
+
+        const formData = {
+            subject: $('#subject').val(),
+            question: $('#question').val()
+        };
+
+        // Show loading state
+        const submitBtn = $(this).find('button[type="submit"]');
+        const originalText = submitBtn.html();
+        submitBtn.html('<i class="fas fa-spinner fa-spin"></i> Thinking...').prop('disabled', true);
+
+        // Hide previous results
+        $('#aiResponse').hide();
+        $('#errorAlert').hide();
+
+        // Submit question via AJAX
+        $.ajax({
+            url: '/ask-question',
+            method: 'POST',
+            data: formData,
+            success: function(response) {
+                if (response.success) {
+                    displayAIResponse(response.response);
+                } else {
+                    showError(response.error || 'Failed to get AI response');
+                }
+            },
+            error: function(xhr) {
+                showError('Network error: ' + (xhr.responseJSON?.error || 'Unknown error'));
+            },
+            complete: function() {
+                submitBtn.html(originalText).prop('disabled', false);
+            }
+        });
+    });
+
+    function displayAIResponse(data) {
+        // Display user question
+        $('#userQuestion').text(data.question);
+
+        // Display AI answer
+        $('#aiAnswer').html(`
+            <p>${data.answer}</p>
+            <small class="text-muted">
+                Confidence: ${Math.round(data.confidence * 100)}%
+            </small>
+        `);
+
+        // Display related topics
+        const topicsHtml = data.related_topics.map(topic =>
+            `<span class="badge bg-primary me-2">${topic}</span>`
+        ).join('');
+        $('#relatedTopics').html(topicsHtml);
+
+        // Display suggested resources
+        const resourcesHtml = data.suggested_resources.map(resource =>
+            `<li><i class="fas fa-book"></i> ${resource}</li>`
+        ).join('');
+        $('#suggestedResources').html(resourcesHtml);
+
+        // Show response section
+        $('#aiResponse').show();
+        $('html, body').animate({
+            scrollTop: $('#aiResponse').offset().top - 20
+        }, 500);
+    }
+
+    function showError(message) {
+        $('#errorMessage').text(message);
+        $('#errorAlert').show();
+    }
+
+    window.copyResponse = function() {
+        const responseText = $('#aiAnswer').text();
+        navigator.clipboard.writeText(responseText).then(function() {
+            showToast('Response copied to clipboard!', 'success');
+        });
+    };
+
+    window.askAnother = function() {
+        $('#questionForm')[0].reset();
+        $('#aiResponse').hide();
+        $('#subject').focus();
+    };
+
+    // Auto-resize textarea
+    $('#question').trigger('input');
+});
+</script>
+{% endblock %}

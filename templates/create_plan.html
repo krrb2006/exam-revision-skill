@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block title %}Create Study Plan{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h2 class="h4 mb-0">
+                    <i class="fas fa-plus-circle"></i> Create Study Plan
+                </h2>
+            </div>
+            <div class="card-body">
+                <form id="studyPlanForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="subject" class="form-label">Subject *</label>
+                            <input type="text" class="form-control" id="subject" required
+                                   placeholder="e.g., Mathematics, Physics, Chemistry">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="exam_date" class="form-label">Exam Date *</label>
+                            <input type="date" class="form-control" id="exam_date" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="target_score" class="form-label">Target Score (0-100) *</label>
+                            <input type="number" class="form-control" id="target_score" min="0" max="100" value="80" required>
+                            <div class="form-text">
+                                What score are you aiming for? Higher targets may require more intensive study.
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="daily_hours" class="form-label">Daily Study Hours *</label>
+                            <input type="number" class="form-control" id="daily_hours" min="0.5" max="12" step="0.5" value="2" required>
+                            <div class="form-text">
+                                How many hours can you dedicate to studying each day?
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-magic"></i> Generate Study Plan
+                        </button>
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left"></i> Back to Dashboard
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Plan Preview -->
+        <div id="planPreview" class="mt-4" style="display: none;">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h3 class="h5 mb-0">
+                        <i class="fas fa-check-circle"></i> Study Plan Generated
+                    </h3>
+                </div>
+                <div class="card-body" id="planContent">
+                    <!-- Plan content will be inserted here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Alert -->
+        <div id="errorAlert" class="alert alert-danger mt-3" style="display: none;">
+            <i class="fas fa-exclamation-triangle"></i>
+            <span id="errorMessage"></span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Set minimum date to today
+    const today = new Date().toISOString().split('T')[0];
+    $('#exam_date').attr('min', today);
+
+    // Handle form submission
+    $('#studyPlanForm').on('submit', function(e) {
+        e.preventDefault();
+
+        const formData = {
+            subject: $('#subject').val(),
+            exam_date: $('#exam_date').val(),
+            target_score: parseInt($('#target_score').val()),
+            daily_hours: parseFloat($('#daily_hours').val())
+        };
+
+        // Show loading state
+        const submitBtn = $(this).find('button[type="submit"]');
+        const originalText = submitBtn.html();
+        submitBtn.html('<i class="fas fa-spinner fa-spin"></i> Generating...').prop('disabled', true);
+
+        // Hide previous results
+        $('#planPreview').hide();
+        $('#errorAlert').hide();
+
+        // Submit form via AJAX
+        $.ajax({
+            url: '/create-plan',
+            method: 'POST',
+            data: formData,
+            success: function(response) {
+                if (response.success) {
+                    displayPlan(response.plan);
+                } else {
+                    showError(response.error || 'Failed to create study plan');
+                }
+            },
+            error: function(xhr) {
+                showError('Network error: ' + (xhr.responseJSON?.error || 'Unknown error'));
+            },
+            complete: function() {
+                submitBtn.html(originalText).prop('disabled', false);
+            }
+        });
+    });
+
+    function displayPlan(plan) {
+        const planHtml = `
+            <div class="plan-summary mb-4">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h4>${plan.subject}</h4>
+                        <p class="text-muted">
+                            <i class="fas fa-calendar"></i> Exam: ${plan.exam_date}<br>
+                            <i class="fas fa-bullseye"></i> Target: ${plan.target_score}%<br>
+                            <i class="fas fa-clock"></i> Daily: ${plan.daily_hours} hours
+                        </p>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="alert alert-info">
+                            <strong>Study Overview:</strong><br>
+                            ${plan.days_remaining} days remaining<br>
+                            ${plan.total_study_hours.toFixed(1)} total hours planned
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h5 class="border-bottom pb-2 mb-3">Study Phases</h5>
+            ${plan.phases.map(phase => `
+                <div class="card mb-3">
+                    <div class="card-header bg-light">
+                        <strong>${phase.phase}</strong>
+                        <small class="text-muted float-end">
+                            ${phase.duration_days} days • ${phase.hours.toFixed(1)} hours
+                        </small>
+                    </div>
+                    <div class="card-body">
+                        <p class="card-text">${phase.description}</p>
+                        <div class="row">
+                            ${phase.focus.map(item => `
+                                <div class="col-md-4 mb-2">
+                                    <span class="badge bg-primary">${item}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `).join('')}
+
+            <div class="mt-4">
+                <a href="${{ url_for('dashboard') }}" class="btn btn-success">
+                    <i class="fas fa-save"></i> Save Plan & View Dashboard
+                </a>
+                <button class="btn btn-outline-primary" onclick="window.print()">
+                    <i class="fas fa-print"></i> Print Plan
+                </button>
+            </div>
+        `;
+
+        $('#planContent').html(planHtml);
+        $('#planPreview').show();
+        $('html, body').animate({
+            scrollTop: $('#planPreview').offset().top - 20
+        }, 500);
+    }
+
+    function showError(message) {
+        $('#errorMessage').text(message);
+        $('#errorAlert').show();
+    }
+
+    // Input validation
+    $('#target_score').on('input', function() {
+        const value = parseInt($(this).val());
+        if (value < 0) $(this).val(0);
+        if (value > 100) $(this).val(100);
+    });
+
+    $('#daily_hours').on('input', function() {
+        const value = parseFloat($(this).val());
+        if (value < 0.5) $(this).val(0.5);
+        if (value > 12) $(this).val(12);
+    });
+});
+</script>
+{% endblock %}

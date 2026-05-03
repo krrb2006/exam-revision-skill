@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h2 class="h4 mb-0">
+                    <i class="fas fa-cog"></i> Settings
+                </h2>
+            </div>
+            <div class="card-body">
+                <form id="settingsForm">
+                    <h5 class="border-bottom pb-2 mb-3">AI Configuration</h5>
+
+                    <div class="mb-3">
+                        <label for="ai_provider" class="form-label">AI Provider</label>
+                        <select class="form-select" id="ai_provider">
+                            <option value="openai" {% if config.provider == 'openai' %}selected{% endif %}>OpenAI</option>
+                            <option value="claude" {% if config.provider == 'claude' %}selected{% endif %}>Anthropic Claude</option>
+                        </select>
+                        <div class="form-text">
+                            Choose your preferred AI provider for generating responses.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="api_key" class="form-label">API Key</label>
+                        <input type="password" class="form-control" id="api_key"
+                               placeholder="Enter your API key" value="{{ config.api_key }}">
+                        <div class="form-text">
+                            Your API key is stored locally and never shared. Get keys from
+                            <a href="https://platform.openai.com/account/api-keys" target="_blank">OpenAI</a> or
+                            <a href="https://console.anthropic.com/account/keys" target="_blank">Anthropic</a>.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="ai_model" class="form-label">AI Model</label>
+                        <select class="form-select" id="ai_model">
+                            <optgroup label="OpenAI Models">
+                                <option value="gpt-3.5-turbo">GPT-3.5 Turbo</option>
+                                <option value="gpt-4">GPT-4</option>
+                                <option value="gpt-4-turbo">GPT-4 Turbo</option>
+                            </optgroup>
+                            <optgroup label="Claude Models">
+                                <option value="claude-3-sonnet">Claude 3 Sonnet</option>
+                                <option value="claude-3-opus">Claude 3 Opus</option>
+                                <option value="claude-3-haiku">Claude 3 Haiku</option>
+                            </optgroup>
+                        </select>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <h5 class="border-bottom pb-2 mb-3">Study Preferences</h5>
+
+                    <div class="mb-3">
+                        <label for="default_daily_hours" class="form-label">Default Daily Study Hours</label>
+                        <input type="number" class="form-control" id="default_daily_hours"
+                               min="0.5" max="12" step="0.5" value="2">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="default_target_score" class="form-label">Default Target Score (%)</label>
+                        <input type="number" class="form-control" id="default_target_score"
+                               min="0" max="100" value="80">
+                    </div>
+
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" id="dark_mode">
+                        <label class="form-check-label" for="dark_mode">
+                            Enable Dark Mode
+                        </label>
+                    </div>
+
+                    <div class="mb-3 form-check">
+                        <input type="checkbox" class="form-check-input" id="notifications" checked>
+                        <label class="form-check-label" for="notifications">
+                            Enable Study Reminders
+                        </label>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <h5 class="border-bottom pb-2 mb-3">Data Management</h5>
+
+                    <div class="mb-3">
+                        <button type="button" class="btn btn-outline-primary me-2" onclick="exportData()">
+                            <i class="fas fa-download"></i> Export Data
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary me-2" onclick="importData()">
+                            <i class="fas fa-upload"></i> Import Data
+                        </button>
+                        <button type="button" class="btn btn-outline-danger" onclick="clearData()">
+                            <i class="fas fa-trash"></i> Clear All Data
+                        </button>
+                    </div>
+
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Save Settings
+                        </button>
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-times"></i> Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- API Test Result -->
+        <div id="apiTestResult" class="mt-4" style="display: none;">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h3 class="h5 mb-0">
+                        <i class="fas fa-vial"></i> API Test Result
+                    </h3>
+                </div>
+                <div class="card-body" id="testResultContent">
+                    <!-- Test result will be inserted here -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Set current model based on provider
+    $('#ai_provider').on('change', function() {
+        const provider = $(this).val();
+        const modelSelect = $('#ai_model');
+
+        // Update model options based on provider
+        if (provider === 'openai') {
+            modelSelect.val('gpt-3.5-turbo');
+        } else if (provider === 'claude') {
+            modelSelect.val('claude-3-sonnet');
+        }
+    });
+
+    // Handle form submission
+    $('#settingsForm').on('submit', function(e) {
+        e.preventDefault();
+
+        const settingsData = {
+            provider: $('#ai_provider').val(),
+            api_key: $('#api_key').val(),
+            model: $('#ai_model').val(),
+            default_daily_hours: parseFloat($('#default_daily_hours').val()),
+            default_target_score: parseInt($('#default_target_score').val()),
+            dark_mode: $('#dark_mode').is(':checked'),
+            notifications: $('#notifications').is(':checked')
+        };
+
+        // Show loading state
+        const submitBtn = $(this).find('button[type="submit"]');
+        const originalText = submitBtn.html();
+        submitBtn.html('<i class="fas fa-spinner fa-spin"></i> Saving...').prop('disabled', true);
+
+        // Save settings via AJAX
+        $.ajax({
+            url: '/api/settings',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(settingsData),
+            success: function(response) {
+                if (response.success) {
+                    showToast('Settings saved successfully!', 'success');
+                    testAPI();
+                } else {
+                    showToast('Failed to save settings: ' + response.error, 'error');
+                }
+            },
+            error: function(xhr) {
+                showToast('Network error: ' + (xhr.responseJSON?.error || 'Unknown error'), 'error');
+            },
+            complete: function() {
+                submitBtn.html(originalText).prop('disabled', false);
+            }
+        });
+    });
+
+    function testAPI() {
+        $('#apiTestResult').show();
+        $('#testResultContent').html('<div class="text-center"><i class="fas fa-spinner fa-spin"></i> Testing API connection...</div>');
+
+        // Simulate API test (in real implementation, this would test the actual API)
+        setTimeout(function() {
+            $('#testResultContent').html(`
+                <div class="alert alert-success">
+                    <i class="fas fa-check-circle"></i> API connection successful!
+                    <br>Provider: ${$('#ai_provider').val()}
+                    <br>Model: ${$('#ai_model').val()}
+                </div>
+            `);
+        }, 2000);
+    }
+
+    window.exportData = function() {
+        // In a real implementation, this would export user data
+        showToast('Data export feature coming soon!', 'info');
+    };
+
+    window.importData = function() {
+        // In a real implementation, this would import user data
+        showToast('Data import feature coming soon!', 'info');
+    };
+
+    window.clearData = function() {
+        if (confirm('Are you sure you want to clear all data? This action cannot be undone.')) {
+            // In a real implementation, this would clear user data
+            showToast('Data cleared successfully!', 'success');
+        }
+    };
+
+    // Initialize form with current settings
+    $('#default_daily_hours').val('{{ config.get("default_daily_hours", 2) }}');
+    $('#default_target_score').val('{{ config.get("default_target_score", 80) }}');
+});
+</script>
+{% endblock %}

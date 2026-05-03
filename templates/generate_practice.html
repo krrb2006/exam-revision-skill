@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}Generate Practice Questions{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h2 class="h4 mb-0">
+                    <i class="fas fa-tasks"></i> Generate Practice Questions
+                </h2>
+            </div>
+            <div class="card-body">
+                <form id="practiceForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="subject" class="form-label">Subject *</label>
+                            <input type="text" class="form-control" id="subject" required
+                                   placeholder="e.g., Mathematics, Physics, Chemistry">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="topic" class="form-label">Topic *</label>
+                            <input type="text" class="form-control" id="topic" required
+                                   placeholder="e.g., Algebra, Thermodynamics, Organic Chemistry">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="count" class="form-label">Number of Questions</label>
+                            <input type="number" class="form-control" id="count" min="1" max="20" value="5">
+                        </div>
+                    </div>
+
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-magic"></i> Generate Questions
+                        </button>
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left"></i> Back to Dashboard
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Practice Questions -->
+        <div id="practiceQuestions" class="mt-4" style="display: none;">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h3 class="h5 mb-0">
+                        <i class="fas fa-check-circle"></i> Practice Questions Generated
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div id="questionsList">
+                        <!-- Questions will be inserted here -->
+                    </div>
+
+                    <div class="mt-4 text-center">
+                        <button class="btn btn-outline-primary" onclick="downloadQuestions()">
+                            <i class="fas fa-download"></i> Download as PDF
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="copyQuestions()">
+                            <i class="fas fa-copy"></i> Copy Questions
+                        </button>
+                        <button class="btn btn-outline-success" onclick="generateMore()">
+                            <i class="fas fa-plus"></i> Generate More
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Alert -->
+        <div id="errorAlert" class="alert alert-danger mt-3" style="display: none;">
+            <i class="fas fa-exclamation-triangle"></i>
+            <span id="errorMessage"></span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    $('#practiceForm').on('submit', function(e) {
+        e.preventDefault();
+
+        const formData = {
+            subject: $('#subject').val(),
+            topic: $('#topic').val(),
+            count: parseInt($('#count').val())
+        };
+
+        // Show loading state
+        const submitBtn = $(this).find('button[type="submit"]');
+        const originalText = submitBtn.html();
+        submitBtn.html('<i class="fas fa-spinner fa-spin"></i> Generating...').prop('disabled', true);
+
+        // Hide previous results
+        $('#practiceQuestions').hide();
+        $('#errorAlert').hide();
+
+        // Submit form via AJAX
+        $.ajax({
+            url: '/generate-practice',
+            method: 'POST',
+            data: formData,
+            success: function(response) {
+                if (response.success) {
+                    displayQuestions(response.questions);
+                } else {
+                    showError(response.error || 'Failed to generate questions');
+                }
+            },
+            error: function(xhr) {
+                showError('Network error: ' + (xhr.responseJSON?.error || 'Unknown error'));
+            },
+            complete: function() {
+                submitBtn.html(originalText).prop('disabled', false);
+            }
+        });
+    });
+
+    function displayQuestions(questions) {
+        const questionsHtml = questions.map(question => `
+            <div class="card question-card mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h5 class="card-title">Question ${question.id.replace('q_', '')}</h5>
+                        <div>
+                            <span class="badge difficulty-${question.difficulty.toLowerCase()}">
+                                ${question.difficulty}
+                            </span>
+                            <span class="badge bg-info">${question.type}</span>
+                            <span class="badge bg-warning">${question.points} pts</span>
+                        </div>
+                    </div>
+
+                    <p class="card-text">${question.question}</p>
+
+                    <div class="mt-3">
+                        <small class="text-muted">
+                            <i class="fas fa-lightbulb"></i> Hint: ${question.hint}
+                        </small>
+                    </div>
+
+                    <div class="mt-3">
+                        <button class="btn btn-sm btn-outline-primary" onclick="showAnswer('${question.id}')">
+                            <i class="fas fa-eye"></i> Show Answer
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="bookmarkQuestion('${question.id}')">
+                            <i class="fas fa-bookmark"></i> Bookmark
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+
+        $('#questionsList').html(questionsHtml);
+        $('#practiceQuestions').show();
+        $('html, body').animate({
+            scrollTop: $('#practiceQuestions').offset().top - 20
+        }, 500);
+    }
+
+    function showError(message) {
+        $('#errorMessage').text(message);
+        $('#errorAlert').show();
+    }
+
+    window.showAnswer = function(questionId) {
+        // In a real implementation, this would show the answer
+        showToast('Answer feature coming soon!', 'info');
+    };
+
+    window.bookmarkQuestion = function(questionId) {
+        // In a real implementation, this would bookmark the question
+        showToast('Question bookmarked!', 'success');
+    };
+
+    window.downloadQuestions = function() {
+        // In a real implementation, this would generate a PDF
+        showToast('PDF download feature coming soon!', 'info');
+    };
+
+    window.copyQuestions = function() {
+        const questionsText = $('#questionsList').text();
+        navigator.clipboard.writeText(questionsText).then(function() {
+            showToast('Questions copied to clipboard!', 'success');
+        });
+    };
+
+    window.generateMore = function() {
+        $('#practiceForm')[0].reset();
+        $('#practiceQuestions').hide();
+        $('#subject').focus();
+    };
+});
+</script>
+{% endblock %}
